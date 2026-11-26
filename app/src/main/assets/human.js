@@ -19,7 +19,8 @@ async function scrollBy(page, dist) {
   let left = dist, v = 0.4;
   while (Math.abs(left) > 4) {
     const step = Math.sign(left) * Math.min(Math.abs(left), r(50, 150) * v);
-    await page.evaluate(d => window.scrollBy(0, d), Math.round(step));
+    await page.mouse.move(r(80, 320), r(300, 650));
+    await page.mouse.wheel({ deltaY: Math.round(step) });
     left -= step; v = Math.max(0.1, v * 0.8);
     await sleep(r(24, 70));
   }
@@ -56,17 +57,15 @@ async function tap(page, x, y) {
   else await page.mouse.click(x, y);
 }
 
-// smartlink page pe sabse bada clickable dhoondh ke tap
 async function tapBiggest(page) {
   const t = await page.evaluate(() => {
     let best = null, bestA = 0;
     const cands = [...document.querySelectorAll('a, button, [role="button"], .btn, div[onclick]')];
     for (const e of cands) {
-      const r = e.getBoundingClientRect();
-      const a = r.width * r.height;
-      if (r.width < 80 || r.height < 30) continue;
-      if (r.top + window.scrollY < 0) continue;
-      if (a > bestA) { bestA = a; best = { x: r.x + r.width / 2, y: r.top + r.height / 2 + window.scrollY }; }
+      const b = e.getBoundingClientRect();
+      const a = b.width * b.height;
+      if (b.width < 80 || b.height < 30) continue;
+      if (a > bestA) { bestA = a; best = { x: b.x + b.width / 2, y: b.top + b.height / 2 + window.scrollY }; }
     }
     return best;
   });
@@ -78,4 +77,38 @@ async function tapBiggest(page) {
   return true;
 }
 
-module.exports = { moveTo, scrollBy, forceAds, readPause, tap, tapBiggest, sleep, r };
+async function tapByText(page, re) {
+  const t = await page.evaluate((src) => {
+    const rx = new RegExp(src, 'i');
+    const els = [...document.querySelectorAll('a, button, [role="button"], input[type="submit"], .btn, div[onclick]')];
+    for (const e of els) {
+      const label = (e.innerText || e.value || e.getAttribute('aria-label') || '').trim();
+      if (!label || label.length > 60 || !rx.test(label)) continue;
+      const b = e.getBoundingClientRect();
+      if (b.width < 30 || b.height < 14) continue;
+      return { x: b.x + b.width / 2, y: b.top + b.height / 2 + window.scrollY };
+    }
+    return null;
+  }, re.source);
+  if (!t) return false;
+  await page.evaluate(y => window.scrollTo(0, Math.max(0, y - 200)), t.y);
+  await sleep(r(300, 800));
+  const vy = t.y - (await page.evaluate(() => window.scrollY));
+  await tap(page, t.x, vy);
+  return true;
+}
+
+async function tapCaptcha(page) {
+  const b = await page.evaluate(() => {
+    const f = [...document.querySelectorAll('iframe')].find(i => /turnstile|recaptcha|hcaptcha/i.test(i.src || ''));
+    if (!f) return null;
+    const r = f.getBoundingClientRect();
+    return { x: r.x + 30, y: r.y + r.height / 2 };
+  });
+  if (!b) return false;
+  await tap(page, b.x, b.y);
+  await sleep(2600);
+  return true;
+}
+
+module.exports = { moveTo, scrollBy, forceAds, readPause, tap, tapBiggest, tapByText, tapCaptcha, sleep, r };

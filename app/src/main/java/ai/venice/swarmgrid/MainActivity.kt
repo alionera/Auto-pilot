@@ -32,9 +32,10 @@ class MainActivity : AppCompatActivity() {
 
         box.addView(TextView(this).apply {
             text = "Links — ek line = ek URL\n" +
-                   "https:// = site (ads wala page)\n" +
-                   "S|https:// = smartlink (click karwayega)\n" +
-                   "D|https:// = direct link (seedha offer)"
+                   "https:// = apni site (ads)\n" +
+                   "L|https:// = shortener link (steps khud poore honge)\n" +
+                   "S|https:// = smartlink\n" +
+                   "D|https:// = direct link"
             textSize = 13f
         })
         links = EditText(this).apply {
@@ -64,7 +65,7 @@ class MainActivity : AppCompatActivity() {
         }
         box.addView(mode)
 
-        burst = Switch(this).apply { text = "Parallel tabs (PAR=2, RAM chahiye)"; isChecked = true }
+        burst = Switch(this).apply { text = "Parallel tabs (PAR=2)"; isChecked = true }
         box.addView(burst)
 
         box.addView(Button(this).apply {
@@ -99,14 +100,15 @@ class MainActivity : AppCompatActivity() {
         box.addView(Button(this).apply {
             text = "LOG (tail)"
             setOnClickListener {
-                log.text = Shell.run("tail -n 40 ${Shell.dir(this@MainActivity).path}/run.log")
+                val d = Shell.dir(this@MainActivity).path
+                log.text = Shell.run("tail -n 15 $d/run.log; echo '--- stats ---'; tail -n 30 $d/log.jsonl")
             }
         })
 
         log = TextView(this).apply { textSize = 11f; setTextIsSelectable(true) }
         box.addView(log, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        setContentView(ScrollView(this).apply { addView(box) })
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(box) })
         log.text = Shell.run("id")
     }
 }

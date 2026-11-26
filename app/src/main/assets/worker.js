@@ -7,6 +7,10 @@ const P = require('./profiles')(ns);
 const DIR = __dirname;
 const r = H.r, sleep = H.sleep;
 
+let CV = '130';
+try { CV = (execSync('chromium --version').toString().match(/(\d+)\.\d+\.\d+\.\d+/) || [, '130'])[1]; } catch (e) {}
+P.ua = 'Mozilla/5.0 (Linux; Android ' + P.android + '; ' + P.model + ') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + CV + '.0.0.0 Mobile Safari/537.36';
+
 const env = Object.fromEntries(
   fs.readFileSync(DIR + '/sg.env', 'utf8').trim().split('\n').map(l => l.split('=')));
 const DMIN = +env.DWELL_MIN || 8, DMAX = +env.DWELL_MAX || 14;
@@ -18,6 +22,7 @@ async function launch() {
   return puppeteer.launch({
     executablePath: process.env.CHROME, headless: 'new',
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
+      '--disable-gpu', '--disable-software-rasterizer', '--disable-extensions',
       '--memory-pressure-off', '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding', '--disable-blink-features=AutomationControlled',
       '--enable-features=DnsOverHttps', '--lang=' + P.lang, '--accept-lang=' + P.lang]
@@ -30,6 +35,7 @@ function readLinks() {
       l = l.trim();
       if (l.startsWith('S|')) return { type: 'smart', url: l.slice(2).trim() };
       if (l.startsWith('D|')) return { type: 'direct', url: l.slice(2).trim() };
+      if (l.startsWith('L|')) return { type: 'short', url: l.slice(2).trim() };
       return { type: 'site', url: l };
     });
 }
@@ -41,10 +47,9 @@ function readLinks() {
     catch (e) { console.log('launch fail', e.message); await sleep(5000); }
   }
 
-  // rotation sirf ek session se, warna double rotate
   let rot = { onIp: 0, cap: r(12, 30) };
   const stateFile = DIR + '/state_' + ns + '.json';
-  try { rot = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch {}
+  try { rot = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (e) {}
 
   async function session(k) {
     for (;;) {
@@ -67,13 +72,20 @@ function readLinks() {
         const p = await ctx.newPage();
         await p.emulateTimezone(P.tz);
         await p.setViewport({ width: P.w, height: P.h, deviceScaleFactor: P.dpr, isMobile: true, hasTouch: true });
-        await p.setUserAgent(P.ua, P.lang);
+        await p.setUserAgent(P.ua, {
+          brands: [{brand:'Chromium',version:CV},{brand:'Google Chrome',version:CV},{brand:'Not?A_Brand',version:'99'}],
+          fullVersionList: [{brand:'Chromium',version:CV+'.0.0.0'},{brand:'Google Chrome',version:CV+'.0.0.0'}],
+          platform: 'Android', platformVersion: P.android + '.0.0', mobile: true, model: P.model,
+          architecture: '', bitness: ''
+        });
         try { if (fs.existsSync(jarFile)) await ctx.setCookie(...JSON.parse(fs.readFileSync(jarFile, 'utf8'))); } catch (e) {}
 
         await p.evaluateOnNewDocument((P) => {
           Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
           Object.defineProperty(navigator, 'platform', { get: () => P.plat });
           Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => P.cores });
+          Object.defineProperty(navigator, 'deviceMemory', { get: () => P.mem });
+          Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
           Object.defineProperty(navigator, 'languages', { get: () => [P.lang, 'en'] });
           Object.defineProperty(navigator, 'plugins', { get: () => [1,2,3,4,5] });
           Object.defineProperty(navigator, 'connection', { get: () => ({ effectiveType:'4g', rtt:100, downlink:9.8 }) });
@@ -121,11 +133,37 @@ function readLinks() {
           await sleep(r(1000, 2000));
           if ((await ctx.pages()).length > before) { popups++; await sleep(r(3000, 5000)); }
           await sleep(r(2500, 6000));
+        } else if (pick.type === 'short') {
+          try { await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000, referer: ref || undefined }); } catch (e) {}
+          pages++;
+          await sleep(r(1800, 3400));
+          let steps = 0;
+          for (let s = 0; s < 6; s++) {
+            viewable += await H.forceAds(p);
+            const before = (await ctx.pages()).length;
+            let hit = await H.tapByText(p, /continue|get ?link|click here|proceed|verify|skip ad|next/i);
+            if (!hit) hit = await H.tapCaptcha(p);
+            if (!hit) { await sleep(r(1400, 3000)); continue; }
+            steps++;
+            await sleep(r(1600, 3200));
+            if ((await ctx.pages()).length > before) { popups++; await sleep(r(2400, 4200)); }
+            const done = await p.evaluate(() => /final link|destination|you may now|open link/i.test(document.body.innerText || ''));
+            if (done) break;
+          }
+          clicks += steps;
+          await sleep(r(1800, 3800));
         } else {
           const plan = Math.random();
           const bounce = plan < 0.25;
           const depth = bounce ? 1 : (plan < 0.85 ? r(2, 3) : r(3, 5));
           const doClick = Math.random() < 0.55;
+
+          if (ref && Math.random() < 0.35) {
+            try {
+              await p.goto(ref, { waitUntil: 'domcontentloaded', timeout: 15000 });
+              await sleep(r(1500, 3200));
+            } catch (e) {}
+          }
 
           for (let d = 0; d < depth; d++) {
             try { await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000, referer: ref || undefined }); } catch (e) {}
@@ -157,9 +195,9 @@ function readLinks() {
                 try {
                   const u = new URL(a.href, location.href);
                   if (u.origin !== location.origin) return;
-                  const r = a.getBoundingClientRect();
-                  if (r.width < 40 || r.height < 16) return;
-                  out.push({ x: r.x + r.width / 2, y: r.top + window.scrollY });
+                  const b = a.getBoundingClientRect();
+                  if (b.width < 40 || b.height < 16) return;
+                  out.push({ x: b.x + b.width / 2, y: b.top + window.scrollY });
                 } catch (e) {}
               });
               return out;

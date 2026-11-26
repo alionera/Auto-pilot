@@ -7,4 +7,3 @@ settings put global transition_animation_scale 0 2>/dev/null
 settings put global animator_duration_scale 0 2>/dev/null
 cmd power set-fixed-performance-mode-enabled true 2>/dev/null
 echo 20 > /proc/sys/vm/swappiness 2>/dev/null
-echo 1 > /proc/sys/vm/overcommit_memory 2>/dev/null

@@ -38,7 +38,7 @@ class Engine : Service() {
     }
 
     override fun onDestroy() {
-        Shell.runAsync("pkill -f runner.sh; pkill -f worker.js")
+        Shell.runAsync("pkill -f runner.sh; pkill -f worker.js; sleep 1; pkill -f chromium; pkill -f chrome_crashpad")
         Shell.runAsync("bash ${Shell.dir(this).path}/turbo_off.sh")
         wake?.release(); super.onDestroy()
     }

@@ -1,13 +1,12 @@
-# SwarmGrid v2
+# SwarmGrid v3.1
 Root traffic engine. Android 12+, Magisk. APK GitHub Actions se build hota hai.
 
 Link types:
-- https://...  = site (ad wala page, browse + scroll + ad view)
-- S|https://... = smartlink (CTA click karwayega)
-- D|https://... = direct link (seedha offer)
+- https://...   = apni site (ads)
+- L|https://... = shortener link (steps khud poore honge)
+- S|https://... = smartlink
+- D|https://... = direct link
 
-Steps:
-1. Actions -> build -> Run workflow -> artifact download
-2. APK install, Magisk root grant
-3. Termux: pkg update && pkg install nodejs x11-repo curl && pkg install chromium
-4. App: ROOT + ENV CHECK -> links -> BURST -> Start
+Steps: Actions -> build -> Run workflow -> artifact download -> install -> Magisk root -> env check -> links -> Start
+
+Requirements: nodejs, iproute2, gawk, chromium in Termux. Mobile data only (IPv6 /64 chahiye).
