@@ -38,6 +38,7 @@ spawn() {
 }
 
 while true; do
+  if [ -f paused ]; then echo "$(date +%T) paused"; sleep 3; continue; fi
   T=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
   T=$(( ${T:-0} / 1000 ))
   if [ "$T" -gt "$MAX_TEMP" ]; then
