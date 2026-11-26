@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 object Shell {
     private val SUS = arrayOf("/system/bin/su", "/system/xbin/su", "/sbin/su",
         "/debug_ramdisk/su", "/data/adb/magisk/su", "su")
-    private val ENVP = "export PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin:$PATH; "
+    private val ENVP = "export PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin:\$PATH; "
 
     fun dir(c: Context): File = File(c.filesDir, "sg").apply { mkdirs() }
 

@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var actLog: TextView
     private lateinit var stats: TextView
     private lateinit var supportField: EditText
+    private lateinit var proxyField: EditText
     private lateinit var pauseBtn: TextView
     private lateinit var instTile: TextView
     private lateinit var parTile: TextView
@@ -123,6 +124,7 @@ class MainActivity : AppCompatActivity() {
             i.putExtra("n", nVal.progress + 4)
             i.putExtra("mode", mode.selectedItemPosition)
             i.putExtra("par", if (parSwitch.isChecked) 2 else 1)
+            i.putExtra("proxy", getSharedPreferences("sg", 0).getString("proxy", "") ?: "")
         }
         startForegroundService(i)
     }
@@ -233,7 +235,7 @@ class MainActivity : AppCompatActivity() {
         ramLine = txt("RAM — · recommend N —", 10f, MUTED).apply { setPadding(0, dp(6), 0, 0) }
         cfg.addView(ramLine)
 
-        val presets = row().apply { topMargin = dp(10) }
+        val presets = row().apply { setPadding(0, dp(10), 0, 0) }
         presets.addView(btn("SAFE", false).apply {
             textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
@@ -401,7 +403,7 @@ class MainActivity : AppCompatActivity() {
         nVal.progress = (n - 4).coerceIn(0, nVal.max)
         mode.setSelection(m)
         parSwitch.isChecked = par
-        toast("preset: N=${nVal.progress + 4} · ${arrayOf("NORMAL", "TURBO", "BURST", "RUSH")[m]} · PAR=${if (par) 2 else 1}")
+        toast("preset: N=${nVal.progress + 4} · PAR=${if (par) 2 else 1}")
     }
 
     private fun buildActivity(): LinearLayout {
@@ -422,8 +424,8 @@ class MainActivity : AppCompatActivity() {
         return p
     }
 
-    private fun platformRow(c: LinearLayout, name: String, tag: String, url: String) {
-        c.addView(btn("$name  ·  $tag", false).apply {
+    private fun platformRow(c: LinearLayout, name: String, kind: String, url: String) {
+        c.addView(btn(name + "  ·  " + kind, false).apply {
             textSize = 12f
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
             setOnClickListener { open(url) }
@@ -435,7 +437,7 @@ class MainActivity : AppCompatActivity() {
 
         val sp = card()
         sp.addView(txt("♥  PLATFORMS", 12f, ACCENT, true))
-        sp.addView(txt("Shortener pe L| lagao. Direct/smart pe D| ya S|. Site pe bina prefix.",
+        sp.addView(txt("Shortener pe L| lagao. Direct/smart pe D| ya S|. Apni site pe bina prefix.",
             11f, MUTED).apply { setPadding(0, dp(6), 0, dp(10)) })
         for ((n, u) in listOf(
             "LinkShortX" to "https://linkshortx.in/", "ShrinkMe" to "https://shrinkme.io/",
@@ -455,6 +457,28 @@ class MainActivity : AppCompatActivity() {
             "Media.net" to "https://www.media.net/"
         )) platformRow(sp, n, "site", u)
         p.addView(sp)
+
+        val px = card()
+        px.addView(txt("☁  PROXY (optional)", 12f, ACCENT, true))
+        px.addView(txt("socks5://user:pass@host:port — laga do to ASN bhi badalta hai.",
+            11f, MUTED).apply { setPadding(0, dp(6), 0, dp(8)) })
+        proxyField = EditText(this).apply {
+            textSize = 12f; setTextColor(TEXT); setHintTextColor(MUTED)
+            hint = "socks5://..."
+            setBackground(box(0xFF061016.toInt(), 10, STROKE, 1))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setText(getSharedPreferences("sg", 0).getString("proxy", "") ?: "")
+        }
+        px.addView(proxyField)
+        px.addView(btn("Save proxy", false).apply {
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            setOnClickListener {
+                getSharedPreferences("sg", 0).edit().putString("proxy", proxyField.text.toString().trim()).apply()
+                toast("save ho gaya — START pe lagega")
+            }
+        })
+        p.addView(px)
 
         val dn = card()
         dn.addView(txt("★  MY DONATION LINK", 12f, ACCENT, true))
@@ -483,7 +507,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) }
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:$packageName")))
+                    Uri.parse("package:" + packageName)))
             }
         })
         sys.addView(btn("ROOT + ENV CHECK", false).apply {
@@ -491,7 +515,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
             setOnClickListener {
                 page = 1; show(1)
-                actLog.text = Shell.run("bash ${dir().path}/check_env.sh")
+                actLog.text = Shell.run("bash " + dir().path + "/check_env.sh")
                 refreshReady()
             }
         })
@@ -505,7 +529,7 @@ class MainActivity : AppCompatActivity() {
                 toast("Termux me paste karo")
             }
         })
-        sys.addView(txt("v3.5 · mobile data + IPv6 /64 · WiFi pe IPv4 fallback", 10f, MUTED)
+        sys.addView(txt("v3.7 · mobile data + IPv6 · WiFi pe IPv4 fallback", 10f, MUTED)
             .apply { setPadding(0, dp(10), 0, 0) })
         p.addView(sys)
         return p
@@ -559,16 +583,18 @@ class MainActivity : AppCompatActivity() {
             if (l.startsWith("t=")) temp = (l.drop(2).trim().toIntOrNull() ?: 0) / 1000
         }
         val paused = File(d, "paused").exists()
-        instTile.text = if (paused) "0" else "$running"
+        instTile.text = if (paused) "0" else running.toString()
         instTile.setTextColor(if (paused) WARN else if (running > 0) OK else MUTED)
         pauseBtn.text = if (paused) "▶  RESUME" else "‖  PAUSE"
-        val ram = Shell.memMb()
-        ramLine.text = "RAM ${ram}MB · recommend N=${maxN()}"
-        strip.text = "running: $running · temp: ${if (temp > 0) "$temp°C" else "—"} · " + if (paused) "PAUSED" else "live"
+        ramLine.text = "RAM " + Shell.memMb() + "MB · recommend N=" + maxN()
+        strip.text = "running: " + running + " · temp: " + (if (temp > 0) temp.toString() + "°C" else "—") +
+            " · " + (if (paused) "PAUSED" else "live")
 
         val runLines = tail(File(d, "run.log"), 12)
         val newest = d.listFiles()?.filter { it.name.startsWith("worker_") }?.maxByOrNull { it.lastModified() }
-        val wLines = if (newest != null) tail(newest, 8).map { "[w${newest.name.replace(Regex("[^0-9]"), "")}] " + it.take(110) } else emptyList()
+        val wLines = if (newest != null)
+            tail(newest, 8).map { "[w" + newest.name.replace(Regex("[^0-9]"), "") + "] " + it.take(110) }
+        else emptyList()
         val all = (runLines + wLines).filter { it.isNotBlank() }.takeLast(16)
         logView.text = if (all.isEmpty()) "engine band hai — START dabao" else all.joinToString("\n")
     }
@@ -613,8 +639,8 @@ class MainActivity : AppCompatActivity() {
             Regex("\"ads\":(\\d+)").find(l)?.let { ads += it.groupValues[1].toLong() }
         }
         val done = ok + bad
-        stats.text = "sessions: ${lines.size} · ok: $ok · invalid: $bad · err: $err\n" +
-            "valid-view: ${views / 1000}s · avg ads: ${if (done > 0) ads / done else 0}"
+        stats.text = "sessions: " + lines.size + " · ok: " + ok + " · invalid: " + bad + " · err: " + err +
+            "\nvalid-view: " + (views / 1000) + "s · avg ads: " + (if (done > 0) ads / done else 0)
         actLog.text = lines.takeLast(60).joinToString("\n")
     }
 
