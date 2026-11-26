@@ -14,7 +14,7 @@ export CHROME=$(command -v chromium)
 CORES=$(nproc)
 BIG=$(( CORES > 4 ? CORES - 4 : 0 ))
 BIGSET="$BIG-$((CORES-1))"
-echo "chrome=$CHROME n=$N par=$PAR cores=$CORES set=$BIGSET"
+echo "chrome=$CHROME n=$N par=$PAR cores=$CORES set=$BIGSET mode=$MODE"
 
 dumpsys deviceidle disable
 svc power stayon true
@@ -38,12 +38,22 @@ spawn() {
 }
 
 while true; do
-  if [ -f paused ]; then echo "$(date +%T) paused"; sleep 3; continue; fi
+  if [ -f paused ]; then
+    echo "$(date +%T) paused"
+    pgrep -f "worker.js" >/dev/null && { pkill -f worker.js; echo "$(date +%T) workers band"; }
+    sleep 3; continue
+  fi
   T=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
   T=$(( ${T:-0} / 1000 ))
   if [ "$T" -gt "$MAX_TEMP" ]; then
-    echo "$(date +%T) HOT ${T}C rest ${DUTY_OFF}m"
+    echo "$(date +%T) HOT ${T}C — rest ${DUTY_OFF}m"
+    pkill -f worker.js
     sleep $((DUTY_OFF * 60)); continue
+  fi
+  FREE=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+  if [ "${FREE:-999}" -lt 260 ]; then
+    echo "$(date +%T) RAM ${FREE}MB — spawn ruka"
+    sleep 20; continue
   fi
   for i in $(seq 1 "$N"); do
     pgrep -f "worker.js $i\$" >/dev/null || spawn "$i"

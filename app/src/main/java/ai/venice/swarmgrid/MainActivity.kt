@@ -1,9 +1,10 @@
 package ai.venice.swarmgrid
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -16,18 +17,35 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
+
+    private val BG = 0xFF05090C.toInt()
+    private val PANEL = 0xFF08141B.toInt()
+    private val STROKE = 0x332FE9D6
+    private val ACCENT = 0xFF2FE9D6.toInt()
+    private val ACCENT2 = 0xFF12A899.toInt()
+    private val TEXT = 0xFFE6FBFA.toInt()
+    private val MUTED = 0xFF6E8B92.toInt()
+    private val WARN = 0xFFFFB020.toInt()
+    private val OK = 0xFF2BE08A.toInt()
+    private val BAD = 0xFFFF5C5C.toInt()
+
     private lateinit var links: EditText
     private lateinit var nVal: SeekBar
     private lateinit var nLabel: TextView
-    private lateinit var burst: Switch
+    private lateinit var parSwitch: Switch
     private lateinit var mode: Spinner
-    private lateinit var log: TextView
+    private lateinit var modeHint: TextView
+    private lateinit var ramLine: TextView
+    private lateinit var logView: TextView
+    private lateinit var strip: TextView
     private lateinit var readyChip: TextView
     private lateinit var diag: LinearLayout
+    private lateinit var diagText: TextView
     private lateinit var pages: FrameLayout
     private lateinit var dash: LinearLayout
     private lateinit var actPage: LinearLayout
@@ -35,17 +53,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var actLog: TextView
     private lateinit var stats: TextView
     private lateinit var supportField: EditText
+    private lateinit var pauseBtn: TextView
+    private lateinit var instTile: TextView
+    private lateinit var parTile: TextView
+    private lateinit var modeTile: TextView
+    private lateinit var rootTile: TextView
     private val ui = Handler(Looper.getMainLooper())
     private var page = 0
-
-    private val BG = 0xFF060B0F.toInt()
-    private val PANEL = 0xFF0C1A21.toInt()
-    private val STROKE = 0x332FE9D6
-    private val ACCENT = 0xFF2FE9D6.toInt()
-    private val TEXT = 0xFFE6FBFA.toInt()
-    private val MUTED = 0xFF7A9AA1.toInt()
-    private val WARN = 0xFFFFB020.toInt()
-    private val OK = 0xFF2BE08A.toInt()
+    private var tick = 0
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -56,10 +71,11 @@ class MainActivity : AppCompatActivity() {
         if (sw > 0) setStroke(dp(sw), stroke)
     }
 
-    private fun txt(t: String, size: Float = 13f, color: Int = TEXT, bold: Boolean = false) = TextView(this).apply {
-        text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
-        if (bold) setTypeface(Typeface.DEFAULT_BOLD)
-    }
+    private fun txt(t: String, size: Float = 13f, color: Int = TEXT, bold: Boolean = false) =
+        TextView(this).apply {
+            text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
+            if (bold) setTypeface(Typeface.DEFAULT_BOLD)
+        }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -68,49 +84,51 @@ class MainActivity : AppCompatActivity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
     }
 
-    private fun chip(t: String, color: Int) = txt(t, 11f, color, true).apply {
-        background = box(0x22000000, 20, color, 1)
-        setPadding(dp(12), dp(6), dp(12), dp(6)); gravity = Gravity.CENTER
+    private fun row(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
     }
 
-    private fun btn(t: String, primary: Boolean, color: Int = ACCENT): TextView = txt(t, 14f,
-        if (primary) 0xFF04211E.toInt() else TEXT, true).apply {
-        gravity = Gravity.CENTER
-        background = if (primary)
-            GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(ACCENT, 0xFF1CC7B4.toInt()))
-                .apply { cornerRadius = dp(26).toFloat() }
-        else box(0xFF0E1A20.toInt(), 26, STROKE, 1)
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        isClickable = true; isFocusable = true
-    }
+    private fun btn(t: String, primary: Boolean, color: Int = ACCENT): TextView =
+        txt(t, 14f, if (primary) 0xFF04211E.toInt() else TEXT, true).apply {
+            gravity = Gravity.CENTER
+            background = if (primary)
+                GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(ACCENT, ACCENT2))
+                    .apply { cornerRadius = dp(26).toFloat() }
+            else box(0xFF0C1A21.toInt(), 26, STROKE, 1)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            isClickable = true; isFocusable = true
+        }
 
-    private fun tile(icon: String, value: String, caption: String, color: Int): LinearLayout {
+    private fun tile(icon: String, caption: String, color: Int): LinearLayout {
         val t = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = box(PANEL, 16, STROKE, 1)
             setPadding(dp(2), dp(12), dp(2), dp(12))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
         }
-        t.addView(txt(icon, 18f, color).apply { gravity = Gravity.CENTER })
-        t.addView(txt(value, 17f, TEXT, true).apply { gravity = Gravity.CENTER })
+        t.addView(txt(icon, 17f, color).apply { gravity = Gravity.CENTER })
+        val v = txt("—", 17f, TEXT, true).apply { gravity = Gravity.CENTER }
+        t.addView(v)
         t.addView(txt(caption, 10f, MUTED).apply { gravity = Gravity.CENTER })
+        t.tag = v
         return t
     }
 
-    private fun row(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
-    }
+    private fun val_(t: LinearLayout): TextView = t.tag as TextView
 
-    private fun send(action: String) {
+    private fun send(action: String, start: Boolean = false) {
         val i = Intent(this, Engine::class.java).putExtra("action", action)
-        if (action == "start") {
+        if (start) {
             i.putExtra("n", nVal.progress + 4)
             i.putExtra("mode", mode.selectedItemPosition)
-            i.putExtra("par", if (burst.isChecked) 2 else 1)
+            i.putExtra("par", if (parSwitch.isChecked) 2 else 1)
         }
         startForegroundService(i)
     }
+
+    private fun dir() = Shell.dir(this)
+    private fun maxN() = (Shell.memMb() / 700).coerceIn(2, 16)
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -126,11 +144,8 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(BG)
             setPadding(dp(14), dp(10), dp(14), dp(6))
         }
-
         root.addView(header())
-        pages = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
-        }
+        pages = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
         dash = buildDashboard()
         actPage = buildActivity()
         setPage = buildSettings()
@@ -145,8 +160,8 @@ class MainActivity : AppCompatActivity() {
 
         refreshReady()
         ui.postDelayed(object : Runnable {
-            override fun run() { if (page == 1) refreshActivity(); ui.postDelayed(this, 4000) }
-        }, 4000)
+            override fun run() { loop(); ui.postDelayed(this, 1500) }
+        }, 600)
     }
 
     private fun header(): LinearLayout {
@@ -154,18 +169,21 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(6), dp(4), dp(12))
         }
-        h.addView(TextView(this).apply {
-            text = "\u25C8"; textSize = 30f; setTextColor(ACCENT)
-            setShadowLayer(14f, 0f, 0f, ACCENT)
+        h.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_hood)
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
         })
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) }
         }
         col.addView(txt("SwarmGrid", 22f, TEXT, true))
-        col.addView(txt("POWER \u00B7 CONTROL \u00B7 TRAFFIC", 9f, MUTED))
+        col.addView(txt("POWER · CONTROL · TRAFFIC", 9f, MUTED))
         h.addView(col)
-        readyChip = chip("\u25CF CHECK", MUTED)
+        readyChip = txt("● CHECK", 11f, MUTED, true).apply {
+            background = box(0x22000000, 20, MUTED, 1)
+            setPadding(dp(12), dp(6), dp(12), dp(6)); gravity = Gravity.CENTER
+        }
         h.addView(readyChip)
         return h
     }
@@ -175,60 +193,85 @@ class MainActivity : AppCompatActivity() {
 
         val target = card()
         val th = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        th.addView(txt("\u25CE  TARGET CONNECTION", 12f, ACCENT, true).apply {
+        th.addView(txt("◎  TARGET CONNECTION", 12f, ACCENT, true).apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
         th.addView(btn("Paste", false).apply {
             textSize = 12f; setPadding(dp(12), dp(7), dp(12), dp(7))
             setOnClickListener {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 val c = cm.primaryClip?.getItemAt(0)?.text?.toString()
-                if (c.isNullOrBlank()) toast("clipboard khali hai")
-                else { links.setText(c); toast("paste ho gaya") }
+                if (c.isNullOrBlank()) toast("clipboard khali hai") else { links.setText(c); toast("paste ho gaya") }
             }
         })
         target.addView(th)
         links = EditText(this).apply {
             minLines = 3; textSize = 13f; setTextColor(TEXT); setHintTextColor(MUTED)
             hint = "https://tumhari-site.com/page\nL|https://shortener-link\nS|https://smartlink"
-            setBackground(box(0xFF07141A.toInt(), 12, STROKE, 1))
+            setBackground(box(0xFF061016.toInt(), 12, STROKE, 1))
             setPadding(dp(12), dp(10), dp(12), dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
-            val f = File(Shell.dir(this@MainActivity), "links.txt")
-            if (f.exists()) setText(f.readText())
+            val f = File(dir(), "links.txt")
+            if (f.exists()) setText(f.readText().trim())
         }
         target.addView(links)
-        target.addView(txt("https:// = site   \u00B7   L| = shortener   \u00B7   S| = smartlink   \u00B7   D| = direct",
+        target.addView(txt("https:// = site · L| = shortener · S| = smartlink · D| = direct",
             10f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
         p.addView(target)
 
         val tiles = row()
-        tiles.addView(tile("\u25B8", (nVal2() + 4).toString(), "Instances", ACCENT))
-        tiles.addView(tile("\u2263", "2", "Parallel", ACCENT))
-        tiles.addView(tile("\u26A1", "BURST", "Mode", ACCENT))
-        tiles.addView(tile("\u25C8", if (Shell.hasRoot()) "ROOT" else "NO", "Root", if (Shell.hasRoot()) OK else WARN))
+        val t1 = tile("▸", "Running", ACCENT); val t2 = tile("≣", "Parallel", ACCENT)
+        val t3 = tile("⚡", "Mode", ACCENT); val t4 = tile("◈", "Root", WARN)
+        tiles.addView(t1); tiles.addView(t2); tiles.addView(t3); tiles.addView(t4)
         p.addView(tiles)
+        instTile = val_(t1); parTile = val_(t2); modeTile = val_(t3); rootTile = val_(t4)
+        parTile.text = "1"
 
         val cfg = card()
-        cfg.addView(txt("\u2699  CONFIGURATION", 12f, ACCENT, true))
-        val nr = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, 0)
-        }
+        cfg.addView(txt("⚙  CONFIGURATION", 12f, ACCENT, true))
+        ramLine = txt("RAM — · recommend N —", 10f, MUTED).apply { setPadding(0, dp(6), 0, 0) }
+        cfg.addView(ramLine)
+
+        val presets = row().apply { topMargin = dp(10) }
+        presets.addView(btn("SAFE", false).apply {
+            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
+            setOnClickListener { preset(4, 0, false) }
+        })
+        presets.addView(btn("BALANCED", false).apply {
+            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
+            setOnClickListener { preset(6, 1, true) }
+        })
+        presets.addView(btn("MAX", false).apply {
+            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
+            setOnClickListener { preset(maxN().coerceAtMost(10), 2, true) }
+        })
+        presets.addView(btn("RUSH", true).apply {
+            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            setOnClickListener { preset(maxN(), 3, true) }
+        })
+        cfg.addView(presets)
+
+        val nr = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
         nLabel = txt("Instances: 6", 13f, TEXT)
         nr.addView(nLabel, LinearLayout.LayoutParams(0, -2, 1f))
+        nr.addView(btn("−", false).apply {
+            textSize = 16f; setPadding(dp(14), dp(4), dp(14), dp(4))
+            setOnClickListener { if (nVal.progress > 0) nVal.progress -= 1 }
+        })
         nr.addView(btn("+", false).apply {
             textSize = 16f; setPadding(dp(14), dp(4), dp(14), dp(4))
             setOnClickListener { if (nVal.progress < nVal.max) nVal.progress += 1 }
         })
         cfg.addView(nr)
         nVal = SeekBar(this).apply {
-            max = 6; progress = 2
+            max = 12; progress = 2
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, v: Int, f: Boolean) {
-                    nLabel.text = "Instances: ${v + 4}"
-                }
+                override fun onProgressChanged(s: SeekBar?, v: Int, f: Boolean) { nLabel.text = "Instances: ${v + 4}" }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
@@ -239,69 +282,102 @@ class MainActivity : AppCompatActivity() {
         mr.addView(txt("Mode:", 13f, TEXT), LinearLayout.LayoutParams(0, -2, 1f))
         mode = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                arrayOf("NORMAL \u2014 700/hr", "TURBO \u2014 1200/hr", "BURST \u2014 2000/hr"))
+                arrayOf("NORMAL", "TURBO", "BURST", "RUSH"))
             setSelection(2)
-            background = box(0xFF07141A.toInt(), 10, STROKE, 1)
-            layoutParams = LinearLayout.LayoutParams(dp(190), -2)
+            background = box(0xFF061016.toInt(), 10, STROKE, 1)
+            layoutParams = LinearLayout.LayoutParams(dp(150), -2)
         }
         mr.addView(mode)
         cfg.addView(mr)
+        modeHint = txt("", 10f, MUTED).apply { setPadding(0, dp(6), 0, 0) }
+        cfg.addView(modeHint)
+        mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(a: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                modeHint.text = when (pos) {
+                    0 -> "25-60s · 42°C · ~700/hr"
+                    1 -> "12-25s · 46°C · ~1200/hr"
+                    2 -> "8-14s · 48°C · ~2000/hr"
+                    else -> "5-9s · 50°C · ~2500-3000/hr · fan chahiye"
+                }
+                modeTile.text = arrayOf("NORMAL", "TURBO", "BURST", "RUSH")[pos]
+            }
+            override fun onNothingSelected(a: AdapterView<*>?) {}
+        }
 
         val pr = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
         pr.addView(txt("Parallel Tabs (PAR=2)", 13f, TEXT), LinearLayout.LayoutParams(0, -2, 1f))
-        burst = Switch(this).apply { isChecked = true }
-        pr.addView(burst)
+        parSwitch = Switch(this).apply { isChecked = true }
+        parSwitch.setOnCheckedChangeListener { _, on -> parTile.text = if (on) "2" else "1" }
+        pr.addView(parSwitch)
         cfg.addView(pr)
         p.addView(cfg)
 
-        p.addView(btn("\u25B6  AUTOPILOT START", true).apply {
+        p.addView(btn("▶  AUTOPILOT START", true).apply {
             textSize = 16f
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
             setOnClickListener {
                 if (!Shell.hasRoot()) { toast("pehle root grant karo"); return@setOnClickListener }
                 if (links.text.toString().isBlank()) { toast("links daalo"); return@setOnClickListener }
-                File(Shell.dir(this@MainActivity), "links.txt").writeText(links.text.toString().trim())
-                send("start")
-                append("[INFO] autopilot start")
+                File(dir(), "links.txt").writeText(links.text.toString().trim())
+                File(dir(), "paused").delete()
+                send("start", true)
             }
         })
+
         val ctl = row()
-        ctl.addView(btn("\u25A0  STOP", false).apply {
+        ctl.addView(btn("■  STOP", false).apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
-            setOnClickListener { stopService(Intent(this@MainActivity, Engine::class.java)); append("[INFO] stop") }
+            setOnClickListener { stopService(Intent(this@MainActivity, Engine::class.java)) }
         })
-        ctl.addView(btn("\u2016  PAUSE", false).apply {
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
-            setOnClickListener { send("pause"); append("[INFO] pause") }
-        })
-        ctl.addView(btn("\u21BB  RESET", false).apply {
+        pauseBtn = btn("‖  PAUSE", false)
+        pauseBtn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
+        pauseBtn.setOnClickListener {
+            if (File(dir(), "paused").exists()) { send("resume"); File(dir(), "paused").delete() }
+            else { send("pause"); File(dir(), "paused").writeText("1") }
+        }
+        ctl.addView(pauseBtn)
+        ctl.addView(btn("↻  RESET", false).apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            setOnClickListener { send("reset"); append("[INFO] reset") }
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("RESET")
+                    .setMessage("Workers, chromium, netns, logs, cookies saaf honge. Links rahenge.")
+                    .setPositiveButton("Kar do") { _, _ ->
+                        send("reset"); File(dir(), "paused").delete(); logView.text = "reset bheja gaya"
+                    }
+                    .setNegativeButton("Ruko", null).show()
+            }
         })
         p.addView(ctl)
 
+        strip = txt("—", 11f, MUTED).apply {
+            background = box(0xFF061016.toInt(), 10, STROKE, 1)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        }
+        p.addView(strip)
+
         val lg = card()
         val lh = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        lh.addView(txt("\u203A_  SYSTEM LOGS", 12f, ACCENT, true).apply {
+        lh.addView(txt("›_  SYSTEM LOGS", 12f, ACCENT, true).apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
         lh.addView(btn("Copy", false).apply {
             textSize = 11f; setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("log", log.text))
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                    .setPrimaryClip(ClipData.newPlainText("log", logView.text))
                 toast("copy ho gaya")
             }
         })
         lg.addView(lh)
-        log = txt("", 10f, 0xFFB9E8E2.toInt()).apply {
+        logView = txt("engine band hai — START dabao", 10f, 0xFFB9E8E2.toInt()).apply {
             typeface = Typeface.MONOSPACE
-            background = box(0xFF050F14.toInt(), 10)
+            background = box(0xFF040C11.toInt(), 10)
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            layoutParams = LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
             setTextIsSelectable(true)
         }
-        lg.addView(log)
+        lg.addView(logView)
         p.addView(lg)
 
         diag = LinearLayout(this).apply {
@@ -309,39 +385,36 @@ class MainActivity : AppCompatActivity() {
             background = box(0x1AFFB020, 16, WARN, 1)
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
-        diag.addView(txt("\u26A0", 16f, WARN).apply { setPadding(0, 0, dp(10), 0) })
-        diag.addView(txt("Root access chahiye. Magisk me is app ko grant karo.",
-            11f, 0xFFF6DDAF.toInt()).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        diag.addView(txt("⚠", 16f, WARN).apply { setPadding(0, 0, dp(10), 0) })
+        diagText = txt("Root chahiye. Magisk → Superuser → SwarmGrid ON.", 11f, 0xFFF6DDAF.toInt())
+        diagText.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        diag.addView(diagText)
         diag.addView(btn("Fix", false, WARN).apply {
             textSize = 11f; setPadding(dp(12), dp(6), dp(12), dp(6))
-            setOnClickListener {
-                append("[CHECK] " + Shell.run("id").trim().take(60))
-                refreshReady()
-                if (!Shell.hasRoot()) toast("Magisk app kholo > Superuser > SwarmGrid ON")
-            }
+            setOnClickListener { refreshReady(); toast("Magisk → Superuser → SwarmGrid ON") }
         })
         p.addView(diag)
-
-        append("[INFO] SwarmGrid v3.2 ready")
-        append("[INFO] " + Shell.run("id").trim().take(80))
         return p
     }
 
-    private fun nVal2() = 2
+    private fun preset(n: Int, m: Int, par: Boolean) {
+        nVal.progress = (n - 4).coerceIn(0, nVal.max)
+        mode.setSelection(m)
+        parSwitch.isChecked = par
+        toast("preset: N=${nVal.progress + 4} · ${arrayOf("NORMAL", "TURBO", "BURST", "RUSH")[m]} · PAR=${if (par) 2 else 1}")
+    }
 
     private fun buildActivity(): LinearLayout {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val c = card()
         c.addView(txt("ACTIVITY", 12f, ACCENT, true))
-        stats = txt("—", 12f, TEXT).apply { setPadding(0, dp(8), 0, dp(8)) }
+        stats = txt("abhi koi session nahi", 12f, TEXT).apply { setPadding(0, dp(8), 0, dp(8)) }
         c.addView(stats)
-        c.addView(btn("Refresh", false).apply {
-            setOnClickListener { refreshActivity() }
-        })
+        c.addView(btn("Refresh", false).apply { setOnClickListener { refreshActivity() } })
         p.addView(c)
         actLog = txt("", 10f, 0xFFB9E8E2.toInt()).apply {
             typeface = Typeface.MONOSPACE
-            background = box(0xFF050F14.toInt(), 12, STROKE, 1)
+            background = box(0xFF040C11.toInt(), 12, STROKE, 1)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             setTextIsSelectable(true)
         }
@@ -349,34 +422,51 @@ class MainActivity : AppCompatActivity() {
         return p
     }
 
+    private fun platformRow(c: LinearLayout, name: String, tag: String, url: String) {
+        c.addView(btn("$name  ·  $tag", false).apply {
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+            setOnClickListener { open(url) }
+        })
+    }
+
     private fun buildSettings(): LinearLayout {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val sp = card()
-        sp.addView(txt("\u2665  SUPPORT / PAISE WALI SITES", 12f, ACCENT, true))
-        sp.addView(txt("Yahan se apna direct link aur smartlink banao, phir Dashboard me paste karo.",
+        sp.addView(txt("♥  PLATFORMS", 12f, ACCENT, true))
+        sp.addView(txt("Shortener pe L| lagao. Direct/smart pe D| ya S|. Site pe bina prefix.",
             11f, MUTED).apply { setPadding(0, dp(6), 0, dp(10)) })
         for ((n, u) in listOf(
-            "Monetag \u2014 direct + smartlink" to "https://monetag.com",
-            "Adsterra \u2014 direct link" to "https://adsterra.com",
-            "PropellerAds \u2014 direct + popunder" to "https://propellerads.com"
-        )) {
-            sp.addView(btn(n, false).apply {
-                textSize = 12f
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
-                setOnClickListener { open(u) }
-            })
-        }
-        sp.addView(txt("Apna support / donation link", 11f, MUTED).apply { setPadding(0, dp(8), 0, dp(6)) })
+            "LinkShortX" to "https://linkshortx.in/", "ShrinkMe" to "https://shrinkme.io/",
+            "Ouo.io" to "https://ouo.io/", "ShrtFly" to "https://shrtfly.com/",
+            "ShrinkEarn" to "https://shrinkearn.com/", "fc.lc" to "https://fc.lc/",
+            "GPLinks" to "https://gplinks.in/", "exe.io" to "https://exe.io/",
+            "ClicksFly" to "https://clicksfly.com/", "Linkvertise" to "https://linkvertise.com/",
+            "LootLabs" to "https://lootlabs.com/", "Cuty.io" to "https://cuty.io/",
+            "Shortun" to "https://shortun.com/", "clk.sh" to "https://clk.sh/"
+        )) platformRow(sp, n, "L|", u)
+        for ((n, u) in listOf(
+            "Monetag" to "https://monetag.com/", "Adsterra" to "https://adsterra.com/",
+            "PropellerAds" to "https://propellerads.com/"
+        )) platformRow(sp, n, "D| / S|", u)
+        for ((n, u) in listOf(
+            "AdSense" to "https://adsense.google.com/", "Ad Manager" to "https://admanager.google.com/",
+            "Media.net" to "https://www.media.net/"
+        )) platformRow(sp, n, "site", u)
+        p.addView(sp)
+
+        val dn = card()
+        dn.addView(txt("★  MY DONATION LINK", 12f, ACCENT, true))
         supportField = EditText(this).apply {
-            textSize = 12f; setTextColor(TEXT); setHintTextColor(MUTED)
-            hint = "https://..."
-            setBackground(box(0xFF07141A.toInt(), 10, STROKE, 1))
+            textSize = 12f; setTextColor(TEXT); setHintTextColor(MUTED); hint = "https://..."
+            setBackground(box(0xFF061016.toInt(), 10, STROKE, 1))
             setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
             setText(getSharedPreferences("sg", 0).getString("support", "") ?: "")
         }
-        sp.addView(supportField)
-        sp.addView(btn("Save link", false).apply {
+        dn.addView(supportField)
+        dn.addView(btn("Save", false).apply {
             textSize = 12f
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
             setOnClickListener {
@@ -384,18 +474,10 @@ class MainActivity : AppCompatActivity() {
                 toast("save ho gaya")
             }
         })
-        sp.addView(btn("Open my support link", true).apply {
-            textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
-            setOnClickListener {
-                val u = getSharedPreferences("sg", 0).getString("support", "") ?: ""
-                if (u.isBlank()) toast("pehle link save karo") else open(u)
-            }
-        })
-        p.addView(sp)
+        p.addView(dn)
 
         val sys = card()
-        sys.addView(txt("\u2699  SYSTEM", 12f, ACCENT, true))
+        sys.addView(txt("⚙  SYSTEM", 12f, ACCENT, true))
         sys.addView(btn("Battery exempt", false).apply {
             textSize = 12f
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) }
@@ -409,18 +491,22 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
             setOnClickListener {
                 page = 1; show(1)
-                actLog.text = Shell.run("bash ${Shell.dir(this@MainActivity).path}/check_env.sh")
+                actLog.text = Shell.run("bash ${dir().path}/check_env.sh")
                 refreshReady()
             }
         })
-        sys.addView(btn("Open Termux setup", false).apply {
+        sys.addView(btn("Copy Termux setup", false).apply {
             textSize = 12f
             layoutParams = LinearLayout.LayoutParams(-1, -2)
-            setOnClickListener { toast("pkg install -y nodejs iproute2 gawk x11-repo curl && pkg install -y chromium") }
+            setOnClickListener {
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(
+                    ClipData.newPlainText("cmd",
+                        "pkg update -y && pkg install -y nodejs iproute2 gawk x11-repo curl && pkg install -y chromium"))
+                toast("Termux me paste karo")
+            }
         })
-        sys.addView(txt("v3.2 \u00B7 mobile data chahiye (IPv6 /64)", 10f, MUTED).apply {
-            setPadding(0, dp(10), 0, 0)
-        })
+        sys.addView(txt("v3.5 · mobile data + IPv6 /64 · WiFi pe IPv4 fallback", 10f, MUTED)
+            .apply { setPadding(0, dp(10), 0, 0) })
         p.addView(sys)
         return p
     }
@@ -431,7 +517,7 @@ class MainActivity : AppCompatActivity() {
             background = box(PANEL, 20, STROKE, 1)
             setPadding(0, dp(8), 0, dp(8))
         }
-        for ((idx, pair) in listOf("\u2302" to "Dashboard", "\u2261" to "Activity", "\u2699" to "Settings").withIndex()) {
+        for ((idx, pair) in listOf("⌂" to "Dashboard", "≡" to "Activity", "⚙" to "Settings").withIndex()) {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -452,40 +538,84 @@ class MainActivity : AppCompatActivity() {
         if (idx == 1) refreshActivity()
     }
 
-    private fun refreshActivity() {
-        val f = File(Shell.dir(this), "log.jsonl")
-        if (!f.exists()) { stats.text = "abhi koi session nahi"; actLog.text = ""; return }
-        val lines = try { f.readLines().takeLast(400) } catch (e: Exception) { emptyList() }
-        var ok = 0; var bad = 0; var views = 0L
-        for (l in lines) {
-            if (l.contains("\"invalid\":false")) ok++
-            if (l.contains("\"invalid\":true")) bad++
-            val m = Regex("\"viewable\":(\\d+)").find(l)
-            if (m != null) views += m.groupValues[1].toLong()
-        }
-        val total = ok + bad
-        stats.text = "sessions: $total   ok: $ok   invalid: $bad\nvalid-view ms: $views"
-        actLog.text = lines.takeLast(60).joinToString("\n")
+    private fun loop() {
+        tick++
+        if (tick % 2 == 0) refreshLive()
+        if (tick % 4 == 0) refreshReady()
+        if (page == 1) refreshActivity()
     }
 
-    private fun append(s: String) {
-        val cur = log.text.toString().lines().takeLast(40).toMutableList()
-        cur.add(s)
-        log.text = cur.joinToString("\n")
+    private fun tail(f: File, n: Int): List<String> =
+        try { if (f.exists()) f.readLines().takeLast(n) else emptyList() } catch (e: Exception) { emptyList() }
+
+    private fun refreshLive() {
+        if (!::logView.isInitialized) return
+        val d = dir()
+        val out = Shell.run("echo w=$(pgrep -f worker.js | wc -l); echo t=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)")
+        var running = 0
+        var temp = 0
+        for (l in out.lines()) {
+            if (l.startsWith("w=")) running = l.drop(2).trim().toIntOrNull() ?: 0
+            if (l.startsWith("t=")) temp = (l.drop(2).trim().toIntOrNull() ?: 0) / 1000
+        }
+        val paused = File(d, "paused").exists()
+        instTile.text = if (paused) "0" else "$running"
+        instTile.setTextColor(if (paused) WARN else if (running > 0) OK else MUTED)
+        pauseBtn.text = if (paused) "▶  RESUME" else "‖  PAUSE"
+        val ram = Shell.memMb()
+        ramLine.text = "RAM ${ram}MB · recommend N=${maxN()}"
+        strip.text = "running: $running · temp: ${if (temp > 0) "$temp°C" else "—"} · " + if (paused) "PAUSED" else "live"
+
+        val runLines = tail(File(d, "run.log"), 12)
+        val newest = d.listFiles()?.filter { it.name.startsWith("worker_") }?.maxByOrNull { it.lastModified() }
+        val wLines = if (newest != null) tail(newest, 8).map { "[w${newest.name.replace(Regex("[^0-9]"), "")}] " + it.take(110) } else emptyList()
+        val all = (runLines + wLines).filter { it.isNotBlank() }.takeLast(16)
+        logView.text = if (all.isEmpty()) "engine band hai — START dabao" else all.joinToString("\n")
     }
 
     private fun refreshReady() {
-        if (Shell.hasRoot()) {
-            readyChip.text = "\u25CF READY"
+        val root = Shell.run("id -u").trim() == "0"
+        val env = Shell.run("command -v node >/dev/null && echo n; command -v chromium >/dev/null && echo c")
+        val hasNode = env.contains("n")
+        val hasChrome = env.contains("c")
+        if (root && hasNode && hasChrome) {
+            readyChip.text = "● READY"
             readyChip.setTextColor(OK)
             readyChip.background = box(0x22000000, 20, OK, 1)
             diag.visibility = View.GONE
+            rootTile.text = "ROOT"
+            rootTile.setTextColor(OK)
         } else {
-            readyChip.text = "\u25CF NO ROOT"
+            readyChip.text = if (!root) "● NO ROOT" else "● ENV"
             readyChip.setTextColor(WARN)
             readyChip.background = box(0x22000000, 20, WARN, 1)
             diag.visibility = View.VISIBLE
+            diagText.text = when {
+                !root -> "Root chahiye. Magisk → Superuser → SwarmGrid ON."
+                !hasNode || !hasChrome -> "Termux packages missing. Settings → Copy Termux setup."
+                else -> "env check karo."
+            }
+            rootTile.text = if (root) "ROOT" else "NO"
+            rootTile.setTextColor(if (root) OK else BAD)
         }
+    }
+
+    private fun refreshActivity() {
+        val f = File(dir(), "log.jsonl")
+        if (!f.exists()) { stats.text = "abhi koi session nahi"; actLog.text = ""; return }
+        val lines = tail(f, 400)
+        var ok = 0; var bad = 0; var err = 0; var views = 0L; var ads = 0L
+        for (l in lines) {
+            if (l.contains("\"invalid\":false")) ok++
+            if (l.contains("\"invalid\":true")) bad++
+            if (l.contains("\"err\":")) err++
+            Regex("\"viewable\":(\\d+)").find(l)?.let { views += it.groupValues[1].toLong() }
+            Regex("\"ads\":(\\d+)").find(l)?.let { ads += it.groupValues[1].toLong() }
+        }
+        val done = ok + bad
+        stats.text = "sessions: ${lines.size} · ok: $ok · invalid: $bad · err: $err\n" +
+            "valid-view: ${views / 1000}s · avg ads: ${if (done > 0) ads / done else 0}"
+        actLog.text = lines.takeLast(60).joinToString("\n")
     }
 
     private fun open(u: String) {

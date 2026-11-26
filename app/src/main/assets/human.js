@@ -27,26 +27,29 @@ async function scrollBy(page, dist) {
 }
 
 async function forceAds(page) {
-  const boxes = await page.evaluate(() => {
-    const sel = 'iframe[src*="ad"], iframe[id*="ad"], iframe[src*="monetag"], iframe[src*="adsterra"], iframe[src*="popads"], iframe[src*="hilltop"], ins.adsbygoogle, div[id*="ad-"], div[class*="ads"]';
-    return [...document.querySelectorAll(sel)].map(e => {
-      const r = e.getBoundingClientRect();
-      return { y: r.top + window.scrollY, h: r.height, w: r.width };
-    }).filter(b => b.h > 40 && b.w > 100);
-  });
-  let viewable = 0;
+  let boxes = [];
+  try {
+    boxes = await page.evaluate(() => {
+      const sel = 'iframe[src*="ad"], iframe[id*="ad"], iframe[src*="monetag"], iframe[src*="adsterra"], iframe[src*="popads"], iframe[src*="hilltop"], iframe[src*="propeller"], ins.adsbygoogle, div[id*="ad-"], div[class*="ads"], div[data-ad-slot]';
+      return [...document.querySelectorAll(sel)].map(e => {
+        const r = e.getBoundingClientRect();
+        return { y: r.top + window.scrollY, h: r.height, w: r.width };
+      }).filter(b => b.h > 40 && b.w > 100);
+    });
+  } catch (e) {}
+  let ms = 0;
   for (const b of boxes.slice(0, 3)) {
-    await page.evaluate(y => window.scrollTo(0, Math.max(0, y - 100)), b.y);
+    try { await page.evaluate(y => window.scrollTo(0, Math.max(0, y - 100)), b.y); } catch (e) {}
     const hold = r(1250, 2400);
-    viewable += hold;
+    ms += hold;
     await sleep(hold);
   }
-  return viewable;
+  return { ms, n: boxes.length };
 }
 
 async function readPause(page) {
   const p = Math.random();
-  await sleep(p < 0.2 ? r(500, 1100) : p < 0.82 ? r(1500, 4000) : r(5000, 9000));
+  await sleep(p < 0.2 ? r(400, 900) : p < 0.82 ? r(1200, 3200) : r(4000, 7000));
   if (Math.random() < 0.25) await scrollBy(page, -r(100, 350));
 }
 
@@ -60,8 +63,7 @@ async function tap(page, x, y) {
 async function tapBiggest(page) {
   const t = await page.evaluate(() => {
     let best = null, bestA = 0;
-    const cands = [...document.querySelectorAll('a, button, [role="button"], .btn, div[onclick]')];
-    for (const e of cands) {
+    for (const e of [...document.querySelectorAll('a, button, [role="button"], .btn, div[onclick]')]) {
       const b = e.getBoundingClientRect();
       const a = b.width * b.height;
       if (b.width < 80 || b.height < 30) continue;
@@ -80,8 +82,7 @@ async function tapBiggest(page) {
 async function tapByText(page, re) {
   const t = await page.evaluate((src) => {
     const rx = new RegExp(src, 'i');
-    const els = [...document.querySelectorAll('a, button, [role="button"], input[type="submit"], .btn, div[onclick]')];
-    for (const e of els) {
+    for (const e of [...document.querySelectorAll('a, button, [role="button"], input[type="submit"], .btn, div[onclick]')]) {
       const label = (e.innerText || e.value || e.getAttribute('aria-label') || '').trim();
       if (!label || label.length > 60 || !rx.test(label)) continue;
       const b = e.getBoundingClientRect();
