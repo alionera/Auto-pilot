@@ -82,7 +82,7 @@ class MainActivity : AppCompatActivity() {
         box.addView(Button(this).apply {
             text = "AUTOPILOT START"
             setOnClickListener {
-                File(Shell.dir(this), "links.txt").writeText(links.text.toString().trim())
+                File(Shell.dir(this@MainActivity), "links.txt").writeText(links.text.toString().trim())
                 val i = Intent(this@MainActivity, Engine::class.java)
                 i.putExtra("n", nVal.progress + 4)
                 i.putExtra("mode", mode.selectedItemPosition)
