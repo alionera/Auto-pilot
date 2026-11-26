@@ -33,12 +33,12 @@ class Engine : Service() {
         if (act == "pause") {
             fg(note("SwarmGrid paused", "workers band"))
             File(dir, "paused").writeText("1")
-            Shell.runAsync("pkill -f worker.js"); return START_STICKY
+            Shell.runAsync("pkill -f 'worker[.]js'"); return START_STICKY
         }
         if (act == "resume") {
             fg(note("SwarmGrid chalu", "workers wapas"))
             File(dir, "paused").delete()
-            Shell.runAsync("pgrep -f runner.sh >/dev/null || (nohup bash ${dir.path}/start.sh > ${dir.path}/run.log 2>&1 &)")
+            Shell.runAsync("pgrep -f 'runner[.]sh' >/dev/null || (nohup bash ${dir.path}/start.sh > ${dir.path}/run.log 2>&1 &)")
             return START_STICKY
         }
 
@@ -60,13 +60,13 @@ class Engine : Service() {
         if (wake == null) wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sg:engine").apply { acquire() }
         Shell.runAsync("dumpsys deviceidle disable")
-        Shell.runAsync("pkill -f runner.sh; pkill -f worker.js")
+        Shell.runAsync("pkill -f 'runner[.]sh'; pkill -f 'worker[.]js'")
         Shell.runAsync("nohup bash ${dir.path}/start.sh > ${dir.path}/run.log 2>&1 &")
         return START_STICKY
     }
 
     private fun hardReset(dir: File) {
-        Shell.runAsync("pkill -f runner.sh; pkill -f worker.js; sleep 1; pkill -f chromium; pkill -f chrome_crashpad")
+        Shell.runAsync("pkill -f 'runner[.]sh'; pkill -f 'worker[.]js'; sleep 1; pkill -f chromium; pkill -f chrome_crashpad")
         for (i in 1..16) Shell.runAsync("ip netns del sg$i; ip link del v$i")
         dir.listFiles()?.filter {
             it.name.startsWith("log.jsonl") || it.name.startsWith("run.log") ||
@@ -77,7 +77,7 @@ class Engine : Service() {
     }
 
     override fun onDestroy() {
-        Shell.runAsync("pkill -f runner.sh; pkill -f worker.js; sleep 1; pkill -f chromium; pkill -f chrome_crashpad")
+        Shell.runAsync("pkill -f 'runner[.]sh'; pkill -f 'worker[.]js'; sleep 1; pkill -f chromium; pkill -f chrome_crashpad")
         Shell.runAsync("bash ${Shell.dir(this).path}/turbo_off.sh")
         wake?.release(); super.onDestroy()
     }

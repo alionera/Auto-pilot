@@ -95,6 +95,17 @@ function readLinks() {
           Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => P.cores });
           Object.defineProperty(navigator, 'deviceMemory', { get: () => P.mem });
           Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
+          try {
+            Object.defineProperty(screen, 'width', { get: () => P.w });
+            Object.defineProperty(screen, 'height', { get: () => P.h });
+            Object.defineProperty(screen, 'availWidth', { get: () => P.w });
+            Object.defineProperty(screen, 'availHeight', { get: () => P.h - 60 });
+            Object.defineProperty(screen, 'colorDepth', { get: () => 24 });
+            Object.defineProperty(window, 'outerWidth', { get: () => P.w });
+            Object.defineProperty(window, 'outerHeight', { get: () => P.h });
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) Object.defineProperty(AC.prototype, 'sampleRate', { get: () => 48000 });
+          } catch (e) {}
           Object.defineProperty(navigator, 'languages', { get: () => [P.lang, 'en'] });
           Object.defineProperty(navigator, 'plugins', { get: () => [1,2,3,4,5] });
           Object.defineProperty(navigator, 'connection', { get: () => ({ effectiveType:'4g', rtt:100, downlink:9.8 }) });

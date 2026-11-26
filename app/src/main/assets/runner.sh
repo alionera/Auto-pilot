@@ -8,7 +8,7 @@ export TMPDIR=/data/local/tmp
 source sg.env
 
 [ -d node_modules/puppeteer-core ] || npm i --silent --no-audit --no-fund puppeteer-core@23
-export CHROME=$(command -v chromium-browser)
+export CHROME=$(command -v chromium)
 [ -z "$CHROME" ] && { echo "chromium missing"; exit 1; }
 
 CORES=$(nproc)
@@ -30,7 +30,7 @@ spawn() {
     taskset -c "$BIGSET" node worker.js "$i" >> "worker_$i.log" 2>&1 &
   fi
   sleep 0.6
-  local p=$(pgrep -f "worker.js $i\$" | head -1)
+  local p=$(pgrep -f "worker[.]js $i\$" | head -1)
   if [ -n "$p" ]; then
     renice -10 -p "$p" >/dev/null 2>&1
     ionice -c 1 -n 0 -p "$p" >/dev/null 2>&1
@@ -40,20 +40,20 @@ spawn() {
 while true; do
   if [ -f paused ]; then
     echo "$(date +%T) paused"
-    pgrep -f "worker.js" >/dev/null && { pkill -f worker.js; echo "$(date +%T) workers band"; }
+    pgrep -f "worker[.]js" >/dev/null && { pkill -f "worker[.]js"; echo "$(date +%T) workers band"; }
     sleep 3; continue
   fi
   T=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
   T=$(( ${T:-0} / 1000 ))
   if [ "$T" -gt "$MAX_TEMP" ]; then
     echo "$(date +%T) HOT ${T}C — rest ${DUTY_OFF}m"
-    pkill -f worker.js
+    pkill -f "worker[.]js"
     sleep $((DUTY_OFF * 60)); continue
   fi
   FREE=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
   if [ "${FREE:-999}" -lt 260 ]; then echo "$(date +%T) RAM ${FREE}MB — spawn ruka"; sleep 20; continue; fi
   for i in $(seq 1 "$N"); do
-    pgrep -f "worker.js $i\$" >/dev/null || spawn "$i"
+    pgrep -f "worker[.]js $i\$" >/dev/null || spawn "$i"
   done
   sleep $((RANDOM % 6 + 4))
 done

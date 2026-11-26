@@ -41,4 +41,15 @@ object Shell {
         File("/proc/meminfo").readLines().firstOrNull { it.startsWith("MemTotal") }
             ?.replace(Regex("[^0-9]"), "")?.toInt()?.div(1024) ?: 0
     } catch (e: Exception) { 0 }
+
+    fun workers(): Int = try {
+        run("ps -A | grep -E 'node worker[.]js' | grep -v grep | wc -l").trim().toIntOrNull() ?: 0
+    } catch (e: Exception) { 0 }
+
+    fun temp(): Int = try {
+        File("/sys/class/thermal").listFiles()
+            ?.mapNotNull { z -> File(z, "temp").takeIf { it.exists() }
+                ?.let { runCatching { it.readText().trim().toInt() }.getOrNull() } }
+            ?.maxOrNull()?.div(1000) ?: 0
+    } catch (e: Exception) { 0 }
 }

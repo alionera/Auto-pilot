@@ -20,6 +20,7 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
+import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
 
@@ -59,6 +60,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var parTile: TextView
     private lateinit var modeTile: TextView
     private lateinit var rootTile: TextView
+    private lateinit var trBig: TextView
+    private lateinit var trSub: TextView
+    private lateinit var trRate: TextView
     private val ui = Handler(Looper.getMainLooper())
     private var page = 0
     private var tick = 0
@@ -75,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private fun txt(t: String, size: Float = 13f, color: Int = TEXT, bold: Boolean = false) =
         TextView(this).apply {
             text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
             if (bold) setTypeface(Typeface.DEFAULT_BOLD)
         }
 
@@ -93,11 +98,12 @@ class MainActivity : AppCompatActivity() {
     private fun btn(t: String, primary: Boolean, color: Int = ACCENT): TextView =
         txt(t, 14f, if (primary) 0xFF04211E.toInt() else TEXT, true).apply {
             gravity = Gravity.CENTER
+            maxLines = 1
             background = if (primary)
                 GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(ACCENT, ACCENT2))
                     .apply { cornerRadius = dp(26).toFloat() }
             else box(0xFF0C1A21.toInt(), 26, STROKE, 1)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(10), dp(14), dp(10), dp(14))
             isClickable = true; isFocusable = true
         }
 
@@ -108,8 +114,8 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(2), dp(12), dp(2), dp(12))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
         }
-        t.addView(txt(icon, 17f, color).apply { gravity = Gravity.CENTER })
-        val v = txt("—", 17f, TEXT, true).apply { gravity = Gravity.CENTER }
+        t.addView(txt(icon, 16f, color).apply { gravity = Gravity.CENTER })
+        val v = txt("—", 15f, TEXT, true).apply { gravity = Gravity.CENTER }
         t.addView(v)
         t.addView(txt(caption, 10f, MUTED).apply { gravity = Gravity.CENTER })
         t.tag = v
@@ -230,6 +236,16 @@ class MainActivity : AppCompatActivity() {
         instTile = val_(t1); parTile = val_(t2); modeTile = val_(t3); rootTile = val_(t4)
         parTile.text = "1"
 
+        val tr = card()
+        tr.addView(txt("▤  TRAFFIC TODAY", 12f, ACCENT, true))
+        trBig = txt("0", 30f, TEXT, true).apply { setPadding(0, dp(6), 0, 0) }
+        tr.addView(trBig)
+        trSub = txt("sessions aaj", 10f, MUTED)
+        tr.addView(trSub)
+        trRate = txt("rate: —", 11f, MUTED).apply { setPadding(0, dp(8), 0, 0) }
+        tr.addView(trRate)
+        p.addView(tr)
+
         val cfg = card()
         cfg.addView(txt("⚙  CONFIGURATION", 12f, ACCENT, true))
         ramLine = txt("RAM — · recommend N —", 10f, MUTED).apply { setPadding(0, dp(6), 0, 0) }
@@ -237,22 +253,22 @@ class MainActivity : AppCompatActivity() {
 
         val presets = row().apply { setPadding(0, dp(10), 0, 0) }
         presets.addView(btn("SAFE", false).apply {
-            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
             setOnClickListener { preset(4, 0, false) }
         })
-        presets.addView(btn("BALANCED", false).apply {
-            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+        presets.addView(btn("MID", false).apply {
+            textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
             setOnClickListener { preset(6, 1, true) }
         })
         presets.addView(btn("MAX", false).apply {
-            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
             setOnClickListener { preset(maxN().coerceAtMost(10), 2, true) }
         })
         presets.addView(btn("RUSH", true).apply {
-            textSize = 11f; setPadding(dp(10), dp(8), dp(10), dp(8))
+            textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             setOnClickListener { preset(maxN(), 3, true) }
         })
@@ -301,7 +317,7 @@ class MainActivity : AppCompatActivity() {
                     2 -> "8-14s · 48°C · ~2000/hr"
                     else -> "5-9s · 50°C · ~2500-3000/hr · fan chahiye"
                 }
-                modeTile.text = arrayOf("NORMAL", "TURBO", "BURST", "RUSH")[pos]
+                modeTile.text = arrayOf("NORM", "TURBO", "BURST", "RUSH")[pos]
             }
             override fun onNothingSelected(a: AdapterView<*>?) {}
         }
@@ -374,6 +390,7 @@ class MainActivity : AppCompatActivity() {
         lg.addView(lh)
         logView = txt("engine band hai — START dabao", 10f, 0xFFB9E8E2.toInt()).apply {
             typeface = Typeface.MONOSPACE
+            maxLines = 30
             background = box(0xFF040C11.toInt(), 10)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
@@ -390,6 +407,7 @@ class MainActivity : AppCompatActivity() {
         diag.addView(txt("⚠", 16f, WARN).apply { setPadding(0, 0, dp(10), 0) })
         diagText = txt("Root chahiye. Magisk → Superuser → SwarmGrid ON.", 11f, 0xFFF6DDAF.toInt())
         diagText.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        diagText.maxLines = 2
         diag.addView(diagText)
         diag.addView(btn("Fix", false, WARN).apply {
             textSize = 11f; setPadding(dp(12), dp(6), dp(12), dp(6))
@@ -411,6 +429,7 @@ class MainActivity : AppCompatActivity() {
         val c = card()
         c.addView(txt("ACTIVITY", 12f, ACCENT, true))
         stats = txt("abhi koi session nahi", 12f, TEXT).apply { setPadding(0, dp(8), 0, dp(8)) }
+        stats.maxLines = 4
         c.addView(stats)
         c.addView(btn("Refresh", false).apply { setOnClickListener { refreshActivity() } })
         p.addView(c)
@@ -529,7 +548,7 @@ class MainActivity : AppCompatActivity() {
                 toast("Termux me paste karo")
             }
         })
-        sys.addView(txt("v3.7 · mobile data + IPv6 · WiFi pe IPv4 fallback", 10f, MUTED)
+        sys.addView(txt("v3.8 · Android 8+ · mobile data + IPv6", 10f, MUTED)
             .apply { setPadding(0, dp(10), 0, 0) })
         p.addView(sys)
         return p
@@ -565,7 +584,7 @@ class MainActivity : AppCompatActivity() {
     private fun loop() {
         tick++
         if (tick % 2 == 0) refreshLive()
-        if (tick % 4 == 0) refreshReady()
+        if (tick % 4 == 0) { refreshReady(); refreshTraffic() }
         if (page == 1) refreshActivity()
     }
 
@@ -575,13 +594,8 @@ class MainActivity : AppCompatActivity() {
     private fun refreshLive() {
         if (!::logView.isInitialized) return
         val d = dir()
-        val out = Shell.run("echo w=$(pgrep -f worker.js | wc -l); echo t=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)")
-        var running = 0
-        var temp = 0
-        for (l in out.lines()) {
-            if (l.startsWith("w=")) running = l.drop(2).trim().toIntOrNull() ?: 0
-            if (l.startsWith("t=")) temp = (l.drop(2).trim().toIntOrNull() ?: 0) / 1000
-        }
+        val running = Shell.workers()
+        val temp = Shell.temp()
         val paused = File(d, "paused").exists()
         instTile.text = if (paused) "0" else running.toString()
         instTile.setTextColor(if (paused) WARN else if (running > 0) OK else MUTED)
@@ -597,6 +611,29 @@ class MainActivity : AppCompatActivity() {
         else emptyList()
         val all = (runLines + wLines).filter { it.isNotBlank() }.takeLast(16)
         logView.text = if (all.isEmpty()) "engine band hai — START dabao" else all.joinToString("\n")
+    }
+
+    private fun refreshTraffic() {
+        if (!::trBig.isInitialized) return
+        val f = File(dir(), "log.jsonl")
+        val dayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        var today = 0; var ok = 0; var bad = 0; var first = 0L; var views = 0L
+        for (l in tail(f, 3000)) {
+            val t = Regex("\"t\":(\\d+)").find(l)?.groupValues?.get(1)?.toLongOrNull() ?: continue
+            if (t < dayStart) continue
+            if (first == 0L) first = t
+            today++
+            if (l.contains("\"invalid\":false")) ok++
+            if (l.contains("\"invalid\":true")) bad++
+            Regex("\"viewable\":(\\d+)").find(l)?.let { views += it.groupValues[1].toLong() }
+        }
+        trBig.text = today.toString()
+        trSub.text = "sessions aaj · ok " + ok + " · invalid " + bad + " · view " + (views / 1000) + "s"
+        val hrs = if (first > 0) ((System.currentTimeMillis() - first) / 3600000.0).coerceAtLeast(0.2) else 0.0
+        trRate.text = if (hrs > 0) "rate: " + (today / hrs).toInt() + "/hr" else "rate: —"
     }
 
     private fun refreshReady() {
