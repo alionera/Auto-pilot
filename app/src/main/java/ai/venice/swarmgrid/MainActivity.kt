@@ -191,7 +191,7 @@ class MainActivity : AppCompatActivity() {
         links = EditText(this).apply {
             minLines = 3; textSize = 13f; setTextColor(TEXT); setHintTextColor(MUTED)
             hint = "https://tumhari-site.com/page\nL|https://shortener-link\nS|https://smartlink"
-            setBackground(box(0xFF07141A, 12, STROKE, 1))
+            setBackground(box(0xFF07141A.toInt(), 12, STROKE, 1))
             setPadding(dp(12), dp(10), dp(12), dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
@@ -241,7 +241,7 @@ class MainActivity : AppCompatActivity() {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
                 arrayOf("NORMAL \u2014 700/hr", "TURBO \u2014 1200/hr", "BURST \u2014 2000/hr"))
             setSelection(2)
-            background = box(0xFF07141A, 10, STROKE, 1)
+            background = box(0xFF07141A.toInt(), 10, STROKE, 1)
             layoutParams = LinearLayout.LayoutParams(dp(190), -2)
         }
         mr.addView(mode)
@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
         lg.addView(lh)
         log = txt("", 10f, 0xFFB9E8E2.toInt()).apply {
             typeface = Typeface.MONOSPACE
-            background = box(0xFF050F14, 10)
+            background = box(0xFF050F14.toInt(), 10)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             layoutParams = LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(8) }
             setTextIsSelectable(true)
@@ -341,7 +341,7 @@ class MainActivity : AppCompatActivity() {
         p.addView(c)
         actLog = txt("", 10f, 0xFFB9E8E2.toInt()).apply {
             typeface = Typeface.MONOSPACE
-            background = box(0xFF050F14, 12, STROKE, 1)
+            background = box(0xFF050F14.toInt(), 12, STROKE, 1)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             setTextIsSelectable(true)
         }
@@ -371,7 +371,7 @@ class MainActivity : AppCompatActivity() {
         supportField = EditText(this).apply {
             textSize = 12f; setTextColor(TEXT); setHintTextColor(MUTED)
             hint = "https://..."
-            setBackground(box(0xFF07141A, 10, STROKE, 1))
+            setBackground(box(0xFF07141A.toInt(), 10, STROKE, 1))
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setText(getSharedPreferences("sg", 0).getString("support", "") ?: "")
         }
