@@ -9,8 +9,8 @@ android {
     applicationId = "ai.venice.swarmgrid"
     minSdk = 29
     targetSdk = 35
-    versionCode = 8
-    versionName = "3.5"
+    versionCode = 9
+    versionName = "3.6"
   }
   buildTypes { release { isMinifyEnabled = false } }
   compileOptions {

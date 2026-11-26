@@ -5,10 +5,8 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 object Shell {
-    private val SUS = arrayOf(
-        "/system/bin/su", "/system/xbin/su", "/sbin/su",
-        "/debug_ramdisk/su", "/data/adb/magisk/su", "su"
-    )
+    private val SUS = arrayOf("/system/bin/su", "/system/xbin/su", "/sbin/su",
+        "/debug_ramdisk/su", "/data/adb/magisk/su", "su")
     private val ENVP = "export PATH=/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin:$PATH; "
 
     fun dir(c: Context): File = File(c.filesDir, "sg").apply { mkdirs() }
@@ -27,10 +25,7 @@ object Shell {
         } catch (e: Exception) {}
     }
 
-    private fun su(): String? {
-        for (s in SUS) if (File(s).exists()) return s
-        return null
-    }
+    private fun su(): String? { for (s in SUS) if (File(s).exists()) return s; return null }
 
     fun run(cmd: String): String = try {
         val bin = su() ?: "/system/bin/sh"
@@ -41,9 +36,7 @@ object Shell {
     } catch (e: Exception) { e.message ?: "" }
 
     fun runAsync(cmd: String) { Thread { run(cmd) }.start() }
-
     fun hasRoot(): Boolean = run("id -u").trim().endsWith("0")
-
     fun memMb(): Int = try {
         File("/proc/meminfo").readLines().firstOrNull { it.startsWith("MemTotal") }
             ?.replace(Regex("[^0-9]"), "")?.toInt()?.div(1024) ?: 0

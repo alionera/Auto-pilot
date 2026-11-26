@@ -8,13 +8,13 @@ export TMPDIR=/data/local/tmp
 source sg.env
 
 [ -d node_modules/puppeteer-core ] || npm i --silent --no-audit --no-fund puppeteer-core@23
-export CHROME=$(command -v chromium)
+export CHROME=$(command -v chromium-browser)
 [ -z "$CHROME" ] && { echo "chromium missing"; exit 1; }
 
 CORES=$(nproc)
 BIG=$(( CORES > 4 ? CORES - 4 : 0 ))
 BIGSET="$BIG-$((CORES-1))"
-echo "chrome=$CHROME n=$N par=$PAR cores=$CORES set=$BIGSET mode=$MODE"
+echo "chrome=$CHROME n=$N par=$PAR cores=$CORES set=$BIGSET mode=$MODE proxy=${PROXY:-none}"
 
 dumpsys deviceidle disable
 svc power stayon true
@@ -51,10 +51,7 @@ while true; do
     sleep $((DUTY_OFF * 60)); continue
   fi
   FREE=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
-  if [ "${FREE:-999}" -lt 260 ]; then
-    echo "$(date +%T) RAM ${FREE}MB — spawn ruka"
-    sleep 20; continue
-  fi
+  if [ "${FREE:-999}" -lt 260 ]; then echo "$(date +%T) RAM ${FREE}MB — spawn ruka"; sleep 20; continue; fi
   for i in $(seq 1 "$N"); do
     pgrep -f "worker.js $i\$" >/dev/null || spawn "$i"
   done

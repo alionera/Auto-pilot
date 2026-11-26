@@ -11,9 +11,9 @@ class Boot : BroadcastReceiver() {
         val l = File(Shell.dir(c), "links.txt")
         if (!l.exists() || l.readText().isBlank()) return
         if (!Shell.hasRoot()) return
-        val n = (Shell.memMb() / 700).coerceIn(2, 16)
         c.startForegroundService(Intent(c, Engine::class.java)
-            .putExtra("action", "start").putExtra("n", n)
+            .putExtra("action", "start")
+            .putExtra("n", (Shell.memMb() / 700).coerceIn(2, 16))
             .putExtra("mode", 2).putExtra("par", if (Shell.memMb() > 5000) 2 else 1))
     }
 }

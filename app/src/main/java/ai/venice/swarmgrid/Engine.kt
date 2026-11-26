@@ -15,8 +15,7 @@ class Engine : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true).build()
 
     private fun fg(n: Notification) {
-        if (Build.VERSION.SDK_INT >= 34)
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(1, n)
     }
 
@@ -48,12 +47,13 @@ class Engine : Service() {
         val n = (i?.getIntExtra("n", 6) ?: 6).coerceIn(2, maxN)
         val m = i?.getIntExtra("mode", 2) ?: 2
         val par = if (mb < 5000) 1 else (i?.getIntExtra("par", 2) ?: 2).coerceIn(1, 2)
+        val proxy = i?.getStringExtra("proxy")?.trim() ?: ""
         val env = when (m) {
             0 -> "N=$n\nPAR=$par\nDWELL_MIN=25\nDWELL_MAX=60\nTICKS_MIN=3\nTICKS_MAX=6\nMAX_TEMP=42\nDUTY_OFF=10\nMODE=normal\n"
             1 -> "N=$n\nPAR=$par\nDWELL_MIN=12\nDWELL_MAX=25\nTICKS_MIN=3\nTICKS_MAX=5\nMAX_TEMP=46\nDUTY_OFF=8\nMODE=turbo\n"
             3 -> "N=$n\nPAR=$par\nDWELL_MIN=5\nDWELL_MAX=9\nTICKS_MIN=2\nTICKS_MAX=3\nMAX_TEMP=50\nDUTY_OFF=6\nMODE=rush\n"
             else -> "N=$n\nPAR=$par\nDWELL_MIN=8\nDWELL_MAX=14\nTICKS_MIN=3\nTICKS_MAX=6\nMAX_TEMP=48\nDUTY_OFF=10\nMODE=burst\n"
-        }
+        } + "PROXY=$proxy\n"
         File(dir, "sg.env").writeText(env)
         File(dir, "paused").delete()
         fg(note("SwarmGrid autopilot", "$n x PAR$par · mode $m · RAM ${mb}MB"))
