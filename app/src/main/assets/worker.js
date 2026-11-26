@@ -116,10 +116,10 @@ function readLinks() {
           pages++;
           await sleep(r(1200, 2600));
           viewable += await H.forceAds(p);
-          const before = ctx.pages().length;
+          const before = (await ctx.pages()).length;
           if (await H.tapBiggest(p)) clicks++;
           await sleep(r(1000, 2000));
-          if (ctx.pages().length > before) { popups++; await sleep(r(3000, 5000)); }
+          if ((await ctx.pages()).length > before) { popups++; await sleep(r(3000, 5000)); }
           await sleep(r(2500, 6000));
         } else {
           const plan = Math.random();
@@ -135,17 +135,20 @@ function readLinks() {
             if (bounce) { await sleep(r(5000, 9000)); break; }
 
             for (let a = r(3, 6); a > 0; a--) {
-              await H.moveTo(p, r(50, 360), r(250, 720));
-              if (Math.random() < 0.65) await H.scrollBy(p, r(180, 900));
-              if (doClick && Math.random() < 0.22) {
-                const before = ctx.pages().length;
-                await H.tap(p, r(70, 340), r(280, 640));
-                clicks++;
-                await sleep(900);
-                if (ctx.pages().length > before) { popups++; await sleep(r(3200, 5000)); }
+              const until = Date.now() + r(DMIN, DMAX) * 1000;
+              while (Date.now() < until) {
+                await H.moveTo(p, r(50, 360), r(250, 720));
+                if (Math.random() < 0.65) await H.scrollBy(p, r(180, 900));
+                if (doClick && Math.random() < 0.22) {
+                  const before = (await ctx.pages()).length;
+                  await H.tap(p, r(70, 340), r(280, 640));
+                  clicks++;
+                  await sleep(900);
+                  if ((await ctx.pages()).length > before) { popups++; await sleep(r(3200, 5000)); }
+                }
+                if (Math.random() < 0.2) viewable += await H.forceAds(p);
+                await H.sleep(r(800, 2000));
               }
-              await H.readPause(p);
-              if (Math.random() < 0.2) viewable += await H.forceAds(p);
             }
 
             const cands = await p.evaluate(() => {
